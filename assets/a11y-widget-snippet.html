@@ -1,0 +1,355 @@
+<!--
+  תפריט נגישות (accessibility menu) — standard component of this skill.
+
+  CONTEXT FOR THE AGENT:
+  - Include this menu by default on every site built for an Israeli audience
+    (unless the user explicitly declines). Israeli users expect it, and it adds
+    real usability value.
+  - It is NOT what makes the site legally accessible, and must never be
+    presented as such — the accessible code itself is the compliance
+    (see references/legal.md). Include the menu only on top of a site that
+    already passes the skill's audits, and never replace it with a
+    third-party overlay script.
+  - Self-contained: no external scripts, no network calls. Preferences persist
+    via localStorage when available and degrade silently when not.
+  - Brand it: adjust the CSS custom properties in the :root block below
+    (--a11yw-accent etc.) to the site's palette; keep contrast ≥ 4.5:1.
+  - If you include the menu, add it to the accessibility statement's
+    adjustments list.
+  - Accessibility of the menu itself (keep these behaviors when adapting):
+    focus trap inside the open panel, Esc closes and returns focus to the
+    trigger, aria-expanded / aria-pressed states, screen-reader announcements
+    of every change via a live region, visible focus indicators, full RTL.
+
+  HOW TO USE: paste the three blocks (style, markup, script) before </body>
+  on every page. Update the statement link href if the statement page has a
+  different name.
+-->
+
+<style>
+  /* ===== accessibility menu (תפריט נגישות) ===== */
+  :root {
+    --a11yw-accent: #0b5394;
+    --a11yw-accent-deep: #083b6b;
+    --a11yw-ink: #1c2733;
+    --a11yw-ink-soft: #45566a;
+    --a11yw-paper: #ffffff;
+    --a11yw-paper-alt: #f0f4f9;
+    --a11yw-line: #c9d5e0;
+    --a11yw-focus: #b8500a;
+    --a11yw-on-accent: #ffffff;
+  }
+  .a11yw-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+  .a11yw-btn {
+    position: fixed; bottom: 1.1rem; inset-inline-end: 1.1rem; z-index: 990;
+    width: 3.4rem; height: 3.4rem; border-radius: 50%;
+    background: var(--a11yw-accent); color: var(--a11yw-on-accent);
+    border: 2px solid var(--a11yw-on-accent); cursor: pointer;
+    display: grid; place-items: center;
+    box-shadow: 0 4px 14px rgba(8, 59, 107, 0.45);
+    transition: transform 0.15s ease, background 0.15s ease;
+  }
+  .a11yw-btn:hover { background: var(--a11yw-accent-deep); transform: scale(1.06); }
+  .a11yw-btn svg { width: 2rem; height: 2rem; }
+  .a11yw-panel {
+    position: fixed; bottom: 5.2rem; inset-inline-end: 1.1rem; z-index: 991;
+    width: min(21.5rem, calc(100vw - 2rem));
+    max-height: min(80vh, 36rem);
+    display: flex; flex-direction: column;
+    background: var(--a11yw-paper); color: var(--a11yw-ink);
+    border: 1px solid var(--a11yw-line); border-radius: 16px;
+    box-shadow: 0 12px 40px rgba(10, 30, 50, 0.35);
+    overflow: hidden;
+    animation: a11yw-in 0.18s ease;
+  }
+  @keyframes a11yw-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) {
+    .a11yw-panel { animation: none; }
+    .a11yw-btn { transition: none; }
+  }
+  .a11yw-panel[hidden] { display: none; }
+  .a11yw-head {
+    display: flex; align-items: center; gap: 0.6rem;
+    background: linear-gradient(135deg, var(--a11yw-accent-deep), var(--a11yw-accent));
+    color: var(--a11yw-on-accent); padding: 0.85rem 1rem;
+  }
+  .a11yw-head svg { width: 1.4rem; height: 1.4rem; flex: none; }
+  .a11yw-head h2 { margin: 0; font-size: 1.08rem; font-weight: 700; flex: 1; }
+  .a11yw-close {
+    background: transparent; border: none; color: inherit; cursor: pointer;
+    width: 2rem; height: 2rem; border-radius: 8px; display: grid; place-items: center;
+    font-size: 1.5rem; line-height: 1;
+  }
+  .a11yw-close:hover { background: rgba(255, 255, 255, 0.18); }
+  .a11yw-body { padding: 0.9rem; overflow-y: auto; }
+  .a11yw-size {
+    display: flex; align-items: center; gap: 0.6rem;
+    border: 1.5px solid var(--a11yw-line); border-radius: 12px;
+    padding: 0.55rem 0.7rem; margin-block-end: 0.7rem; background: var(--a11yw-paper-alt);
+  }
+  .a11yw-size .a11yw-size-label { flex: 1; font-weight: 600; font-size: 0.95rem; }
+  .a11yw-size output { min-width: 3.2em; text-align: center; font-weight: 700; color: var(--a11yw-accent-deep); }
+  .a11yw-size button {
+    width: 2.3rem; height: 2.3rem; border-radius: 10px; cursor: pointer;
+    border: 1.5px solid var(--a11yw-accent); background: var(--a11yw-paper);
+    color: var(--a11yw-accent-deep); font-weight: 700; font-size: 1.05rem;
+  }
+  .a11yw-size button:hover:not(:disabled) { background: var(--a11yw-accent); color: var(--a11yw-on-accent); }
+  .a11yw-size button:disabled { opacity: 0.4; cursor: not-allowed; }
+  .a11yw-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.55rem; }
+  .a11yw-tile {
+    display: flex; flex-direction: column; align-items: center; gap: 0.35rem;
+    padding: 0.7rem 0.4rem; border-radius: 12px; cursor: pointer;
+    border: 1.5px solid var(--a11yw-line); background: var(--a11yw-paper);
+    color: var(--a11yw-ink); font: inherit; font-size: 0.88rem; font-weight: 600;
+    text-align: center; position: relative;
+  }
+  .a11yw-tile:hover { border-color: var(--a11yw-accent); background: var(--a11yw-paper-alt); }
+  .a11yw-tile svg { width: 1.5rem; height: 1.5rem; color: var(--a11yw-accent-deep); }
+  .a11yw-tile[aria-pressed="true"] {
+    background: var(--a11yw-accent); border-color: var(--a11yw-accent-deep);
+    color: var(--a11yw-on-accent);
+  }
+  .a11yw-tile[aria-pressed="true"] svg { color: var(--a11yw-on-accent); }
+  .a11yw-tile[aria-pressed="true"]::after {
+    content: "✓"; position: absolute; top: 0.3rem; inset-inline-start: 0.45rem;
+    font-size: 0.8rem; font-weight: 800;
+  }
+  .a11yw-foot {
+    display: flex; align-items: center; justify-content: space-between; gap: 0.6rem;
+    border-block-start: 1px solid var(--a11yw-line);
+    padding: 0.7rem 1rem; background: var(--a11yw-paper-alt);
+  }
+  .a11yw-reset {
+    background: transparent; border: none; cursor: pointer; font: inherit;
+    font-weight: 700; color: var(--a11yw-accent-deep); text-decoration: underline;
+    padding: 0.2em 0;
+  }
+  .a11yw-foot a { color: var(--a11yw-accent-deep); font-weight: 600; font-size: 0.92rem; }
+  .a11yw-btn:focus-visible, .a11yw-close:focus-visible, .a11yw-tile:focus-visible,
+  .a11yw-size button:focus-visible, .a11yw-reset:focus-visible, .a11yw-foot a:focus-visible {
+    outline: 3px solid var(--a11yw-focus); outline-offset: 2px;
+  }
+  /* ===== effect classes ===== */
+  .a11yw-text-1 { font-size: 115% !important; }
+  .a11yw-text-2 { font-size: 130% !important; }
+  .a11yw-text-3 { font-size: 150% !important; }
+  .a11yw-links a:not(.a11yw-foot a) {
+    text-decoration: underline !important;
+    background: #fff8c4 !important; color: #062a4d !important;
+    box-shadow: 0 0 0 2px #f4c916; border-radius: 2px;
+  }
+  .a11yw-motion *, .a11yw-motion *::before, .a11yw-motion *::after {
+    animation: none !important; transition: none !important; scroll-behavior: auto !important;
+  }
+  .a11yw-gray body > :not(.a11yw-root) { filter: grayscale(1); }
+  .a11yw-font body, .a11yw-font body :not(.a11yw-root):not(.a11yw-root *) {
+    font-family: Arial, "Segoe UI", sans-serif !important;
+    letter-spacing: 0.02em !important; word-spacing: 0.08em !important;
+  }
+  .a11yw-cursor, .a11yw-cursor * {
+    cursor: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="44" height="44" viewBox="0 0 24 24"><path d="M4 2l16 11.5-6.6 1.2 3.8 6.7-3 1.6-3.7-6.8L6 20.6z" fill="black" stroke="white" stroke-width="1.4"/></svg>') 4 2, auto !important;
+  }
+  .a11yw-guide-bar {
+    position: fixed; inset-inline: 0; height: 3rem; z-index: 985;
+    background: rgba(11, 83, 148, 0.12);
+    border-block: 3px solid var(--a11yw-accent);
+    pointer-events: none; display: none;
+  }
+  .a11yw-guide .a11yw-guide-bar { display: block; }
+  .a11yw-contrast, .a11yw-contrast body { background: #000 !important; color: #fff !important; }
+  .a11yw-contrast body > :not(.a11yw-root) :is(section, header, footer, main, nav, div, li, td, th, form, article, aside) { background: #000 !important; color: #fff !important; border-color: #fff !important; }
+  .a11yw-contrast body > :not(.a11yw-root) :is(h1, h2, h3, h4, h5, h6, p, span, label, strong, em, code, time, figcaption) { color: #fff !important; background: transparent !important; }
+  .a11yw-contrast body > :not(.a11yw-root) a { color: #ffef62 !important; background: transparent !important; }
+  .a11yw-contrast body > :not(.a11yw-root) :is(button, input, textarea, select) { background: #000 !important; color: #fff !important; border: 2px solid #fff !important; }
+  .a11yw-contrast body > :not(.a11yw-root) img { filter: brightness(0.9) contrast(1.2); }
+  .a11yw-contrast :is(a, button, input, textarea, summary):focus-visible { outline: 3px solid #ffef62 !important; }
+</style>
+
+<div class="a11yw-root">
+  <div class="a11yw-guide-bar" aria-hidden="true"></div>
+  <button type="button" class="a11yw-btn" id="a11ywBtn" aria-expanded="false" aria-controls="a11ywPanel" aria-label="תפריט נגישות">
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="currentColor">
+      <circle cx="12" cy="4.5" r="2"/>
+      <path d="M19 8.3c-2.3.5-4.7.8-7 .8s-4.7-.3-7-.8a.9.9 0 0 0-.4 1.8c1.8.4 3.6.6 5.4.7v2.5L7.6 19a.95.95 0 0 0 1.7.8l2.7-4.9 2.7 4.9a.95.95 0 1 0 1.7-.8L14 13.3v-2.5c1.8-.1 3.6-.3 5.4-.7A.9.9 0 0 0 19 8.3z"/>
+    </svg>
+  </button>
+
+  <div class="a11yw-panel" id="a11ywPanel" role="dialog" aria-modal="false" aria-label="הגדרות נגישות" hidden>
+    <div class="a11yw-head">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="currentColor">
+        <circle cx="12" cy="4.5" r="2"/>
+        <path d="M19 8.3c-2.3.5-4.7.8-7 .8s-4.7-.3-7-.8a.9.9 0 0 0-.4 1.8c1.8.4 3.6.6 5.4.7v2.5L7.6 19a.95.95 0 0 0 1.7.8l2.7-4.9 2.7 4.9a.95.95 0 1 0 1.7-.8L14 13.3v-2.5c1.8-.1 3.6-.3 5.4-.7A.9.9 0 0 0 19 8.3z"/>
+      </svg>
+      <h2>הגדרות נגישות</h2>
+      <button type="button" class="a11yw-close" id="a11ywClose" aria-label="סגירת תפריט הנגישות">×</button>
+    </div>
+
+    <div class="a11yw-body">
+      <div class="a11yw-size" role="group" aria-label="גודל טקסט">
+        <span class="a11yw-size-label" aria-hidden="true">גודל טקסט</span>
+        <button type="button" id="a11ywSizeDown" aria-label="הקטנת טקסט">א−</button>
+        <output id="a11ywSizeOut" aria-hidden="true">100%</output>
+        <button type="button" id="a11ywSizeUp" aria-label="הגדלת טקסט">א+</button>
+      </div>
+
+      <div class="a11yw-grid">
+        <button type="button" class="a11yw-tile" data-a11yw="contrast" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="currentColor"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 18V4a8 8 0 0 1 0 16z"/></svg>
+          ניגודיות גבוהה
+        </button>
+        <button type="button" class="a11yw-tile" data-a11yw="gray" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="currentColor"><path d="M12 2C8 7.1 5.5 10.6 5.5 14a6.5 6.5 0 0 0 13 0c0-3.4-2.5-6.9-6.5-12zm0 16.5A4.5 4.5 0 0 1 7.5 14c0-2.2 1.6-4.9 4.5-8.8V18.5z"/></svg>
+          גווני אפור
+        </button>
+        <button type="button" class="a11yw-tile" data-a11yw="links" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="currentColor"><path d="M3.9 12a3.1 3.1 0 0 1 3.1-3.1h4V7h-4a5 5 0 0 0 0 10h4v-1.9h-4A3.1 3.1 0 0 1 3.9 12zM8 13h8v-2H8v2zm9-6h-4v1.9h4a3.1 3.1 0 0 1 0 6.2h-4V17h4a5 5 0 0 0 0-10z"/></svg>
+          הדגשת קישורים
+        </button>
+        <button type="button" class="a11yw-tile" data-a11yw="font" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="currentColor"><path d="M9.9 4L4 20h2.5l1.5-4.5h6L15.5 20H18L12.1 4H9.9zm-1 9.5L11 6.7l2.1 6.8H8.9z"/></svg>
+          פונט קריא
+        </button>
+        <button type="button" class="a11yw-tile" data-a11yw="motion" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="currentColor"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>
+          עצירת תנועה
+        </button>
+        <button type="button" class="a11yw-tile" data-a11yw="cursor" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="currentColor"><path d="M5 3l14 10-5.8 1L16.5 20l-2.6 1.4-3.3-6-4.6 4z"/></svg>
+          סמן גדול
+        </button>
+        <button type="button" class="a11yw-tile" data-a11yw="guide" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="currentColor"><path d="M3 7h18v2H3zM3 15h18v2H3zM6 11h12v2H6z"/></svg>
+          פס קריאה
+        </button>
+        <button type="button" class="a11yw-tile" id="a11ywReadable" data-a11yw="__combo" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="currentColor"><path d="M12 5.5C9 3.7 5.7 3.5 3 4.2v14.6c2.7-.7 6-.5 9 1.3 3-1.8 6.3-2 9-1.3V4.2c-2.7-.7-6-.5-9 1.3zm-7 .3c2-.3 4.3 0 6 1.1v10.9c-1.9-.9-4-1.2-6-1V5.8zm14 11c-2-.2-4.1.1-6 1V6.9c1.7-1.1 4-1.4 6-1.1v11z"/></svg>
+          מצב קריאה נוחה
+        </button>
+      </div>
+    </div>
+
+    <div class="a11yw-foot">
+      <button type="button" class="a11yw-reset" id="a11ywReset">איפוס הגדרות</button>
+      <a href="accessibility.html">הצהרת נגישות</a>
+    </div>
+    <span class="a11yw-sr" role="status" id="a11ywStatus"></span>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var root = document.documentElement;
+  var btn = document.getElementById("a11ywBtn");
+  var panel = document.getElementById("a11ywPanel");
+  var status = document.getElementById("a11ywStatus");
+  var sizeOut = document.getElementById("a11ywSizeOut");
+  var sizeUp = document.getElementById("a11ywSizeUp");
+  var sizeDown = document.getElementById("a11ywSizeDown");
+  var SIZES = ["100%", "115%", "130%", "150%"];
+  var FLAG_NAMES = {
+    contrast: "ניגודיות גבוהה", gray: "גווני אפור", links: "הדגשת קישורים",
+    font: "פונט קריא", motion: "עצירת תנועה", cursor: "סמן גדול", guide: "פס קריאה"
+  };
+  var state = { size: 0, contrast: false, gray: false, links: false, font: false, motion: false, cursor: false, guide: false };
+
+  function store(action) { /* persist when possible, never break when not */
+    try {
+      if (action === "load") {
+        var s = localStorage.getItem("a11ywPrefs");
+        if (s) { var p = JSON.parse(s); for (var k in state) if (k in p) state[k] = p[k]; }
+      } else localStorage.setItem("a11ywPrefs", JSON.stringify(state));
+    } catch (e) { /* private mode / sandboxed preview — session-only */ }
+  }
+
+  function announce(text) { status.textContent = text; }
+
+  function apply() {
+    for (var i = 1; i < SIZES.length; i++) root.classList.toggle("a11yw-text-" + i, state.size === i);
+    ["contrast", "gray", "links", "font", "motion", "cursor", "guide"].forEach(function (k) {
+      root.classList.toggle("a11yw-" + k, !!state[k]);
+    });
+    sizeOut.textContent = SIZES[state.size];
+    sizeUp.disabled = state.size === SIZES.length - 1;
+    sizeDown.disabled = state.size === 0;
+    panel.querySelectorAll("[data-a11yw]").forEach(function (b) {
+      var k = b.getAttribute("data-a11yw");
+      if (k === "__combo") { b.setAttribute("aria-pressed", (state.font && state.links && state.size > 0) ? "true" : "false"); return; }
+      b.setAttribute("aria-pressed", state[k] ? "true" : "false");
+    });
+  }
+
+  function setSize(next) {
+    state.size = Math.min(SIZES.length - 1, Math.max(0, next));
+    store("save"); apply();
+    announce("גודל טקסט: " + SIZES[state.size]);
+  }
+
+  var focusables = function () {
+    return Array.prototype.filter.call(
+      panel.querySelectorAll("button, a[href]"),
+      function (el) { return !el.disabled && el.offsetParent !== null; }
+    );
+  };
+
+  function toggle(open) {
+    panel.hidden = !open;
+    btn.setAttribute("aria-expanded", open ? "true" : "false");
+    if (open) {
+      var f = focusables(); if (f.length) f[0].focus();
+    }
+  }
+
+  btn.addEventListener("click", function () { toggle(panel.hidden); });
+  document.getElementById("a11ywClose").addEventListener("click", function () { toggle(false); btn.focus(); });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && !panel.hidden) { toggle(false); btn.focus(); }
+  });
+  panel.addEventListener("keydown", function (e) { /* focus trap */
+    if (e.key !== "Tab") return;
+    var f = focusables();
+    if (!f.length) return;
+    var first = f[0], last = f[f.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  });
+  document.addEventListener("click", function (e) {
+    if (!panel.hidden && !panel.contains(e.target) && !btn.contains(e.target) && e.target !== btn) toggle(false);
+  });
+
+  sizeUp.addEventListener("click", function () { setSize(state.size + 1); });
+  sizeDown.addEventListener("click", function () { setSize(state.size - 1); });
+
+  panel.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-a11yw]");
+    if (!b) return;
+    var k = b.getAttribute("data-a11yw");
+    if (k === "__combo") { /* reading mode: readable font + highlighted links + larger text */
+      var on = !(state.font && state.links && state.size > 0);
+      state.font = on; state.links = on;
+      if (on && state.size === 0) state.size = 1;
+      if (!on) state.size = 0;
+      announce("מצב קריאה נוחה " + (on ? "הופעל" : "כובה"));
+    } else {
+      state[k] = !state[k];
+      announce(FLAG_NAMES[k] + " " + (state[k] ? "הופעל" : "כובה"));
+    }
+    store("save"); apply();
+  });
+
+  document.getElementById("a11ywReset").addEventListener("click", function () {
+    for (var k in state) state[k] = (k === "size") ? 0 : false;
+    store("save"); apply();
+    announce("כל הגדרות הנגישות אופסו");
+  });
+
+  /* reading guide follows the pointer */
+  var bar = document.querySelector(".a11yw-guide-bar");
+  document.addEventListener("mousemove", function (e) {
+    if (state.guide) bar.style.top = Math.max(0, e.clientY - bar.offsetHeight / 2) + "px";
+  });
+
+  store("load"); apply();
+})();
+</script>
